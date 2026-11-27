@@ -53,10 +53,10 @@ export function appOrigin(reqOrigin?: string | null) {
 
 export function escapeHtml(s: string) {
   return s
-    .replace(/&/g, "&")
-    .replace(/</g, "<")
-    .replace(/>/g, ">")
-    .replace(/"/g, """);
+  .replace(/&/g, "&amp;")
+  .replace(/</g, "&lt;")
+  .replace(/>/g, "&gt;")
+  .replace(/"/g, "&quot;");
 }
 
 export function verificationEmailHtml(opts: {

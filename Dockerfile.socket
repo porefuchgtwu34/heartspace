@@ -1,0 +1,23 @@
+# Dockerfile for the standalone Socket.IO service on Railway (free tier).
+# Keeps the image small: production deps only, no Next.js build.
+
+FROM node:20-alpine AS base
+
+# Install dependencies
+FROM base AS deps
+WORKDIR /app
+COPY package.json package-lock.json* ./ 2>/dev/null || COPY package.json ./
+RUN npm install --omit=dev
+
+# Production image
+FROM base AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+
+COPY --from=deps /app/node_modules ./node_modules
+COPY server/socket-server.ts ./server/socket-server.ts
+COPY tsconfig.json ./tsconfig.json
+
+EXPOSE 3000
+
+CMD ["npx", "tsx", "server/socket-server.ts"]

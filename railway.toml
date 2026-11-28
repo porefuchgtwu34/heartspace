@@ -1,0 +1,11 @@
+# Railway config for the Next.js web service.
+# The socket server uses Dockerfile.socket instead (set that as its Dockerfile path in the Railway dashboard).
+
+[build]
+builder = "nixpacks"
+buildCommand = "npm run build"
+
+[deploy]
+startCommand = "npm run start"
+healthcheckPath = "/"
+restartPolicyType = "on_failure"

@@ -1,8 +1,9 @@
 /**
  * HeartSpace Socket.IO server — real-time messaging, typing indicators, presence.
  *
- * Runs standalone on port 3003. Caddy (see Caddyfile) proxies
- * requests with ?XTransformPort=3003 here, everything else to Next.js on :3000.
+ * Runs standalone. On Railway, PORT is assigned automatically; locally
+ * falls back to SOCKET_PORT or 3003. No Caddy needed — the client
+ * connects directly to this service's public URL.
  *
  * This server does NOT persist messages — the REST API in
  * app/api/conversations/[id]/messages handles that. It only fans out
@@ -25,7 +26,7 @@
 
 import { Server } from 'socket.io'
 
-const PORT = Number(process.env.SOCKET_PORT || 3003)
+const PORT = Number(process.env.PORT || process.env.SOCKET_PORT || 3003)
 
 const io = new Server(PORT, {
   cors: { origin: '*', methods: ['GET', 'POST'] },
@@ -55,7 +56,7 @@ io.on('connection', (socket) => {
     // Tell everyone this user is now online
     socket.broadcast emit('presence', {
       userId: payload.userId,
-      username: payload.username || 'unknown',
+      username: payload.username || 'unknown",
       online: true,
     })
   })

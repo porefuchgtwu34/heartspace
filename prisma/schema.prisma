@@ -47,6 +47,7 @@ model User {
   gratitude     GratitudeEntry[]
   bookmarks     Bookmark[]
   advisorMessages AdvisorMessage[]
+  ariaMemory    AriaMemory?
   reportsFiled  Report[]    @relation("reporter")
   blocksGiven   Block[]     @relation("blocker")
   blocksReceived Block[]    @relation("blocked")
@@ -237,6 +238,18 @@ model AdvisorMessage {
   role      String
   content   String
   createdAt DateTime @default(now())
+}
+
+model AriaMemory {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  summary       String   @default("")
+  keyTopics     String   @default("")
+  messageCount  Int      @default(0)
+  lastSummarizedAt DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 }
 
 model Report {

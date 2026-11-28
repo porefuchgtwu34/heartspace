@@ -29,11 +29,11 @@ async function createViaSdk(messages: ChatMessage[], stream: boolean) {
           "Content-Type": "application/json",
           Authorization: `Bearer ${envKey}`,
         },
-        body: JSON.stringify({
+        body: JSON.stringify([
           model: process.env.AI_MODEL || "gpt-4o-mini",
           messages: body.messages,
           stream: !!body.stream,
-        }),
+        ]),
       });
       if (!res.ok) {
         const errText = await res.text();
@@ -63,10 +63,10 @@ export async function completeAria(
   messages: ChatMessage[]
 ): Promise<string> {
   const client = await createViaSdk(messages, false);
-  const completion = (await client.chat.completions.create({
+  const completion = (await client.chat.completions.create([
     messages,
     thinking: { type: "disabled" },
-  })) as ChatCompletionResult;
+  ])) as ChatCompletionResult;
 
   const reply = completion?.choices?.[0]?.message?.content?.trim();
   if (!reply) throw new Error("Empty AI response");
@@ -78,11 +78,11 @@ export async function streamAria(
   onDelta: (delta: string) => void
 ): Promise<string> {
   const client = await createViaSdk(messages, true);
-  const completion = await client.chat.completions.create({
+  const completion = await client.chat.completions.create([
     messages,
     thinking: { type: "disabled" },
     stream: true,
-  });
+  ]);
 
   let full = "";
 
@@ -138,4 +138,42 @@ export async function streamAria(
     onDelta(full);
   }
   return full;
+}
+
+/**
+ * Merge a rolling summary with a fresh transcript chunk.
+ * Keeps the summary under ~300 tokens so it never bloats Aria's context.
+ */
+export async function summarizeAriaMemory(
+  existingSummary: string,
+  transcript: string
+): Promise<{ summary: string; keyTopics: string }>
+{
+  const prompt: ChatMessage[] = [
+    {
+      role: "system",
+      content:
+        "You maintain a concise memory profile for an AI relationship advisor named Aria. " +
+        "Given the existing summary and a new transcript, produce an updated summary (max 250 words) " +
+        "capturing the person's emotional patterns, recurring themes, relationship context, and anything " +
+        "Aria should remember. Also list 3-6 key topics as a comma-separated string. " +
+        "Respond with strict JSON: {\"summary\": \"...\", \"keyTopics\": \"...\"}. No markdown.",
+    },
+    {
+      role: "user",
+      content: `Existing summary:\n${existingSummary || "(none yet)"}\n\nNew transcript:\n${transcript}`,
+    },
+  ];
+
+  try {
+    const raw = await completeAria(prompt);
+    const parsed = JSON.parse(raw);
+    return {
+      summary: String(parsed.summary ?? "").slice(0, 1500),
+      keyTopics: String(parsed.keyTopics ?? "").slice(0, 500),
+    };
+  } catch {
+    // If the model returns non-JSON, keep the old summary rather than corrupting it
+    return { summary: existingSummary, keyTopics: "" };
+  }
 }

@@ -1,22 +1,22 @@
 # Dockerfile for the standalone Socket.IO service on Railway (free tier).
-# Keeps the image small: production deps only, no Next.js build.
+# Keeps the image small: only what the socket server needs.
 
-FROM node:20-alpine AS base
+FROM node:20-alpine
 
-# Install dependencies
-FROM base AS deps
 WORKDIR /app
-COPY package.json package-lock.json* ./ 2>/dev/null || COPY package.json ./
-RUN npm install --omit=dev
 
-# Production image
-FROM base AS runner
-WORKDIR /app
 ENV NODE_ENV=production
 
-COPY --from=deps /app/node_modules ./node_modules
+# Copy package files first for better layer caching
+COPY package.json ./
+
+# Install production deps + tsx (needed to run the TypeScript server)
+# Skip prisma postinstall by setting an empty script env workaround:
+# we only need socket.io and tsx for this service.
+RUN npm install --omit=dev --ignore-scripts socket.io tsx && \
+    npm install --omit=dev --ignore-scripts || true
+
 COPY server/socket-server.ts ./server/socket-server.ts
-COPY tsconfig.json ./tsconfig.json
 
 EXPOSE 3000
 

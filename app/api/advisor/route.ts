@@ -78,7 +78,7 @@ export async function POST(req: NextRequest) {
     const reply = await completeAria(messages);
 
     // Persist Aria's reply
-    await db.advisorMessage.create([
+    await db.advisorMessage.create({
       data: { userId: user.id, role: "assistant", content: reply },
     });
 
@@ -93,9 +93,9 @@ export async function POST(req: NextRequest) {
     console.error("advisor error", e);
     // Graceful fallback so the user isn't left hanging
     const fallback = "I'm here, and I heard you. Aria's thoughts are a little slow right now — would you tell me a bit more about what's sitting with you?";
-    await db.advisorMessage.create([
+    await db.advisorMessage.create({
       data: { userId: user.id, role: "assistant", content: fallback },
-    ).catch(() => {});
+    }).catch(() => {});
     return NextResponse.json({ content: fallback, degraded: true });
   }
 }
@@ -110,7 +110,7 @@ export async function DELETE(req: NextRequest) {
 
 async function refreshAriaMemory(userId: string) {
   const memory = await db.ariaMemory.findUnique({ where: { userId } });
-  const recent = await db.advisorMessage.findMany([
+  const recent = await db.advisorMessage.findMany({
     where: { userId },
     orderBy: { createdAt: "desc" },
     take: 20,
@@ -121,7 +121,7 @@ async function refreshAriaMemory(userId: string) {
     .map((m) => `${m.role === "user" ? "User" : "Aria"}: ${m.content}`)
     .join("\n");
   const updated = await summarizeAriaMemory(memory?.summary ?? "", transcript);
-  await db.ariaMemory.upsert([
+  await db.ariaMemory.upsert({
     where: { userId },
     create: {
       userId,

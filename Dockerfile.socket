@@ -1,5 +1,5 @@
-# Dockerfile for the standalone Socket.IO service on Railway (free tier).
-# Keeps the image small: only what the socket server needs.
+# Standalone Socket.IO service for Railway.
+# Intentionally minimal — does not install the full Next.js dependency tree.
 
 FROM node:20-alpine
 
@@ -7,14 +7,8 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 
-# Copy package files first for better layer caching
-COPY package.json ./
-
-# Install production deps + tsx (needed to run the TypeScript server)
-# Skip prisma postinstall by setting an empty script env workaround:
-# we only need socket.io and tsx for this service.
-RUN npm install --omit=dev --ignore-scripts socket.io tsx && \
-    npm install --omit=dev --ignore-scripts || true
+# Only the two packages this process needs
+RUN npm install --omit=dev socket.io@4.8.3 tsx@4.19.0
 
 COPY server/socket-server.ts ./server/socket-server.ts
 

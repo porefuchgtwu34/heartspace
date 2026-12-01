@@ -53,17 +53,17 @@ export async function POST(req: NextRequest) {
   }
 
   // Load recent conversation history for context
-  const history = await db.advisorMessage.findMany([
+  const history = await db.advisorMessage.findMany({
     where: { userId: user.id },
     orderBy: { createdAt: 'asc' },
     take: 20,
     select: { role: true, content: true },
-  ])
+  })
 
   // Persist the user's message
-  await db.advisorMessage.create([
+  await db.advisorMessage.create({
     data: { userId: user.id, role: 'user', content: message.trim() },
-  ])
+  })
 
   const systemPrompt = await buildSystemPrompt(user.id)
 
@@ -77,19 +77,17 @@ export async function POST(req: NextRequest) {
   ]
 
   const encoder = new TextEncoder()
-  const stream = new ReadableStream([
+  const stream = new ReadableStream({
     async start(controller) {
       try {
         const fullReply = await streamAria(messages, (delta) => {
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ delta })}
-
-`))
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ delta })}\n\n`))
         })
 
         // Persist the full reply
-        await db.advisorMessage.create([
+        await db.advisorMessage.create({
           data: { userId: user.id, role: 'assistant', content: fullReply },
-        ])
+        })
 
         // Fire-and-forget memory refresh every ~10 messages
         const count = await db.advisorMessage.count({ where: { userId: user.id } })
@@ -97,51 +95,45 @@ export async function POST(req: NextRequest) {
           refreshAriaMemory(user.id).catch((e) => console.error('aria memory refresh failed', e))
         }
 
-        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ done: true })}
-
-`))
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ done: true })}\n\n`))
       } catch (e: any) {
         console.error('advisor stream error', e)
         // graceful fallback
         const fallback = "I'm here, and I heard you. Aria's thoughts are a little slow right now — would you tell me a bit more about what's sitting with you?"
-        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ delta: fallback, degraded: true })}
-
-`))
-        await db.advisorMessage.create([
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ delta: fallback, degraded: true })}\n\n`))
+        await db.advisorMessage.create({
           data: { userId: user.id, role: 'assistant', content: fallback },
-        ).catch(() => {})
-        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ done: true })}
-
-`))
+        }).catch(() => {})
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ done: true })}\n\n`))
       } finally {
         controller.close()
       }
     },
-  ])
+  })
 
-  return new Response(stream, [
+  return new Response(stream, {
     headers: {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache, no-transform',
       Connection: 'keep-alive',
     },
-  ])
+  })
 }
 
 async function refreshAriaMemory(userId: string) {
   const memory = await db.ariaMemory.findUnique({ where: { userId } })
-  const recent = await db.advisorMessage.findMany([
+  const recent = await db.advisorMessage.findMany({
     where: { userId },
     orderBy: { createdAt: 'desc' },
     take: 20,
     select: { role: true, content: true },
-  ])
+  })
   const transcript = recent
     .reverse()
     .map((m) => `${m.role === 'user' ? 'User' : 'Aria'}: ${m.content}`)
     .join('\n')
   const updated = await summarizeAriaMemory(memory?.summary ?? '', transcript)
-  await db.ariaMemory.upsert([
+  await db.ariaMemory.upsert({
     where: { userId },
     create: {
       userId,
@@ -156,5 +148,5 @@ async function refreshAriaMemory(userId: string) {
       messageCount: { increment: recent.length },
       lastSummarizedAt: new Date(),
     },
-  ])
+  })
 }

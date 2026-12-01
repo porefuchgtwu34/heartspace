@@ -29,11 +29,11 @@ async function createViaSdk(messages: ChatMessage[], stream: boolean) {
           "Content-Type": "application/json",
           Authorization: `Bearer ${envKey}`,
         },
-        body: JSON.stringify([
+        body: JSON.stringify({
           model: process.env.AI_MODEL || "gpt-4o-mini",
           messages: body.messages,
           stream: !!body.stream,
-        ]),
+        }),
       });
       if (!res.ok) {
         const errText = await res.text();
@@ -63,10 +63,10 @@ export async function completeAria(
   messages: ChatMessage[]
 ): Promise<string> {
   const client = await createViaSdk(messages, false);
-  const completion = (await client.chat.completions.create([
+  const completion = (await client.chat.completions.create({
     messages,
     thinking: { type: "disabled" },
-  ])) as ChatCompletionResult;
+  })) as ChatCompletionResult;
 
   const reply = completion?.choices?.[0]?.message?.content?.trim();
   if (!reply) throw new Error("Empty AI response");
@@ -78,11 +78,11 @@ export async function streamAria(
   onDelta: (delta: string) => void
 ): Promise<string> {
   const client = await createViaSdk(messages, true);
-  const completion = await client.chat.completions.create([
+  const completion = await client.chat.completions.create({
     messages,
     thinking: { type: "disabled" },
     stream: true,
-  ]);
+  });
 
   let full = "";
 

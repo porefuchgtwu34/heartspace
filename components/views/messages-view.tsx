@@ -142,7 +142,6 @@ export function MessagesView() {
     [conversations, activeId]
   )
 
-  // ---- Load conversations (optionally silent) ----
   const loadConversations = useCallback(
     async (withUserId?: string, silent = false) => {
       if (!silent) setConvLoading(true)
@@ -163,7 +162,6 @@ export function MessagesView() {
     []
   )
 
-  // ---- Initial load + handle params.with / params.conv (and future param changes) ----
   useEffect(() => {
     if (!user) return
     const w = params.with
@@ -194,7 +192,6 @@ export function MessagesView() {
     }
   }, [user, params.with, params.conv, loadConversations])
 
-  // ---- Socket setup ----
   useEffect(() => {
     if (!user) return
     const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || '/'
@@ -202,9 +199,9 @@ export function MessagesView() {
     socketRef.current = socket
 
     const onConnect = () => {
-      socket emit('identify', { userId: user.id, username: user.username })
+      socket.emit('identify', { userId: user.id, username: user.username })
       const ids = conversationsRef.current.map((c) => c.other.id)
-      if (ids.length) socket emit('request-presence', ids)
+      if (ids.length) socket.emit('request-presence', ids)
     }
 
     const onReceiveMessage = (msg: IncomingSocketMessage) => {
@@ -301,24 +298,21 @@ export function MessagesView() {
     }
   }, [user, loadConversations])
 
-  // Re-request presence when conversations list changes
   useEffect(() => {
     const socket = socketRef.current
     if (!socket?.connected || !conversations.length) return
-    socket emit('request-presence', conversations.map((c) => c.other.id))
+    socket.emit('request-presence', conversations.map((c) => c.other.id))
   }, [conversations])
 
-  // ---- Join/leave conversation room ----
   useEffect(() => {
     const socket = socketRef.current
     if (!socket || !activeId) return
-    socket emit('join-conversation', activeId)
+    socket.emit('join-conversation', activeId)
     return () => {
-      socket emit('leave-conversation', activeId)
+      socket.emit('leave-conversation', activeId)
     }
   }, [activeId])
 
-  // ---- Load messages when activeId changes ----
   useEffect(() => {
     if (!activeId) {
       setMessages([])
@@ -345,20 +339,18 @@ export function MessagesView() {
     }
   }, [activeId])
 
-  // ---- Auto-scroll on new messages ----
   useEffect(() => {
     const el = messagesScrollRef.current
     if (el) el.scrollTop = el.scrollHeight
   }, [messages, messagesLoading])
 
-  // ---- Typing emitter (debounced) ----
   const emitTyping = useCallback(
     (isTyping: boolean) => {
       const socket = socketRef.current
       if (!socket || !user || !activeId) return
       const now = Date.now()
       if (!isTyping || now - lastTypingSentRef.current > 1000) {
-        socket emit('typing', {
+        socket.emit('typing', {
           conversationId: activeId,
           userId: user.id,
           username: user.username,
@@ -383,7 +375,6 @@ export function MessagesView() {
     }
   }
 
-  // ---- Send message ----
   const send = async () => {
     const content = draft.trim()
     if (!content || !activeId || !user || sending) return
@@ -581,18 +572,3 @@ export function MessagesView() {
     </div>
   )
 }
-
-function ConversationListHeader({
-  search,
-  setSearch,
-  onNewMessage,
-}: {
-  search: string
-  setSearch: (v: string) => void
-  onNewMessage: () => void
-}) {
-  return (
-    <div className="p-3 border-b border-border/60 space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h2 className="font-display text-lg font-semibold leading-none">Messages</h2>

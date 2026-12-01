@@ -39,7 +39,7 @@ const io = new Server(PORT, {
 const onlineUsers = new Map<string, { username: string; socketId: string }>()
 
 /** socketId -> userId (reverse index for fast cleanup) */
-const socketToUser = new Map<string, string>
+const socketToUser = new Map<string, string>()
 
 io.on('connection', (socket) => {
   let identifiedUserId: string | null = null
@@ -54,9 +54,9 @@ io.on('connection', (socket) => {
     socketToUser.set(socket.id, payload.userId)
 
     // Tell everyone this user is now online
-    socket.broadcast emit('presence', {
+    socket.broadcast.emit('presence', {
       userId: payload.userId,
-      username: payload.username || 'unknown",
+      username: payload.username || 'unknown',
       online: true,
     })
   })
@@ -116,21 +116,22 @@ io.on('connection', (socket) => {
 
   socket.on('request-presence', (userIds: string[]) => {
     if (!Array.isArray(userIds)) return
-    const batch: Record<string, boolean> = {};
+    const batch: Record<string, boolean> = {}
     for (const id of userIds) {
       batch[id] = onlineUsers.has(id)
     }
-    socket emit('presence-batch', batch)
+    socket.emit('presence-batch', batch)
   })
 
   socket.on('disconnect', () => {
     const userId = socketToUser.get(socket.id)
     if (userId) {
+      const username = onlineUsers.get(userId)?.username ?? ''
       onlineUsers.delete(userId)
       socketToUser.delete(socket.id)
-      socket.broadcast emit('presence', {
+      socket.broadcast.emit('presence', {
         userId,
-        username: onlineUsers.get(userId)?.username ?? '',
+        username,
         online: false,
       })
     }

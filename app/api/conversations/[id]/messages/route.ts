@@ -3,7 +3,7 @@ import { db } from '@/lib/db'
 import { requireUser } from '@/lib/session'
 
 async function getConversationForUser(conversationId: string, userId: string) {
-  return db.conversation.findFirst({}
+  return db.conversation.findFirst({
     where: {
       id: conversationId,
       OR: [{ participantAId: userId }, { participantBId: userId }],
@@ -13,7 +13,7 @@ async function getConversationForUser(conversationId: string, userId: string) {
 
 export async function GET(
   _req: Request,
-  { params}: { params: Promise<Record<string, string>> }
+  { params }: { params: Promise<Record<string, string>> }
 ) {
   try {
     const user = await requireUser()
@@ -25,7 +25,7 @@ export async function GET(
     }
 
     // Mark incoming unread messages as read
-    await db.message.updateMany({}
+    await db.message.updateMany({
       where: {
         conversationId: id,
         senderId: { not: user.id },
@@ -34,7 +34,7 @@ export async function GET(
       data: { read: true },
     })
 
-    const messages = await db.message.findMany({}
+    const messages = await db.message.findMany({
       where: { conversationId: id },
       orderBy: { createdAt: 'asc' },
       include: {
@@ -44,7 +44,7 @@ export async function GET(
 
     return NextResponse.json(messages)
   } catch (e: any) {
-    if (e.message === ' UNAUTHORIZED') {
+    if (e.message === 'UNAUTHORIZED') {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
     console.error('GET /api/conversations/[id]/messages error:', e)
@@ -54,7 +54,7 @@ export async function GET(
 
 export async function POST(
   req: Request,
-  { params}: { params: Promise<Record<string, string>> }
+  { params }: { params: Promise<Record<string, string>> }
 ) {
   try {
     const user = await requireUser()
@@ -74,7 +74,7 @@ export async function POST(
       return NextResponse.json({ error: 'Conversation not found' }, { status: 404 })
     }
 
-    const message = await db.message.create({}
+    const message = await db.message.create({
       data: {
         conversationId: id,
         senderId: user.id,
@@ -87,14 +87,14 @@ export async function POST(
     })
 
     // Bump conversation updatedAt for sorting
-    await db.conversation.update({}
+    await db.conversation.update({
       where: { id },
       data: { updatedAt: new Date() },
     })
 
     return NextResponse.json(message, { status: 201 })
   } catch (e: any) {
-    if (e.message === ' UNAUTHORIZED') {
+    if (e.message === 'UNAUTHORIZED') {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
     console.error('POST /api/conversations/[id]/messages error:', e)

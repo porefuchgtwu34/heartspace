@@ -19,7 +19,7 @@ export async function GET(req: Request) {
       }
 
       // Find existing conversation between the two users (either direction)
-      let conversation = await db.conversation.findFirst({}
+      let conversation = await db.conversation.findFirst({
         where: {
           OR: [
             { participantAId: user.id, participantBId: withUserId },
@@ -42,7 +42,7 @@ export async function GET(req: Request) {
 
       // Create on demand if none exists
       if (!conversation) {
-        conversation = await db.conversation.create({}
+        conversation = await db.conversation.create({
           data: { participantAId: user.id, participantBId: withUserId },
           include: {
             participantA: { select: { id: true, username: true, avatarUrl: true, bio: true } },
@@ -83,7 +83,7 @@ export async function GET(req: Request) {
     }
 
     // List all conversations for the current user
-    const conversations = await db.conversation.findMany({}
+    const conversations = await db.conversation.findMany({
       where: {
         OR: [{ participantAId: user.id }, { participantBId: user.id }],
       },
@@ -123,7 +123,7 @@ export async function GET(req: Request) {
 
     return NextResponse.json(result)
   } catch (e: any) {
-    if (e.message === ' UNAUTHORIZED') {
+    if (e.message === 'UNAUTHORIZED') {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
     console.error('GET /api/conversations error:', e)
